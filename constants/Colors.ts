@@ -1,26 +1,38 @@
-/**
- * Below are the colors that are used in the app. The colors are defined in the light and dark mode.
- * There are many other ways to style your app. For example, [Nativewind](https://www.nativewind.dev/), [Tamagui](https://tamagui.dev/), [unistyles](https://reactnativeunistyles.vercel.app), etc.
- */
-
-const tintColorLight = '#0a7ea4';
-const tintColorDark = '#fff';
-
 export const Colors = {
-  light: {
-    text: '#11181C',
-    background: '#fff',
-    tint: tintColorLight,
-    icon: '#687076',
-    tabIconDefault: '#687076',
-    tabIconSelected: tintColorLight,
+  // Background Colors
+  background: {
+    primary: '#000000',
+    secondary: '#1C1C1E',
+    tertiary: '#2C2C2E',
   },
-  dark: {
-    text: '#ECEDEE',
-    background: '#151718',
-    tint: tintColorDark,
-    icon: '#9BA1A6',
-    tabIconDefault: '#9BA1A6',
-    tabIconSelected: tintColorDark,
+  
+  // Text Colors
+  text: {
+    primary: '#FFFFFF',
+    secondary: '#8E8E93',
+    tertiary: '#48484A',
   },
-};
+  
+  // Trading Colors
+  trading: {
+    bid: '#00C087',  // Green for buy/bid
+    ask: '#FF3B30',  // Red for sell/ask
+    spread: '#8E8E93', // Gray for spread
+  },
+  
+  // Status Colors
+  status: {
+    success: '#00C087',
+    warning: '#FF9500',
+    error: '#FF3B30',
+  },
+  
+  // UI Elements
+  ui: {
+    border: '#2C2C2E',
+    separator: '#38383A',
+    highlight: '#007AFF',
+  }
+} as const;
+
+export type ThemeColors = typeof Colors;

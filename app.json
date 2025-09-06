@@ -31,8 +31,8 @@
       "package": "dev.privy.example"
     },
     "extra": {
-      "privyAppId": "<your-privy-app-id>",
-      "privyClientId": "<your-privy-app-client-id>",
+      "privyAppId": "cmeu9bef500q5l20bb2f6hbif",
+      "privyClientId": "client-WY6PrwRFituevMZvaHhUp7XPEbW9zXueePa7MDXAT9Qhj",
       "passkeyAssociatedDomain": "https://<your-associated-domain>"
     },
     "plugins": [
