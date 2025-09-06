@@ -14,6 +14,7 @@ import {
 } from 'react-native';
 import { Hyperliquid } from 'hyperliquid';
 import { Colors } from '../constants/Colors';
+import TradingViewChart from './TradingViewChart';
 
 const { width: screenWidth, height: screenHeight } = Dimensions.get('window');
 
@@ -46,6 +47,7 @@ export const TradingScreen: React.FC = () => {
   const [assetDetails, setAssetDetails] = useState<Record<string, AssetInfo>>({});
   const [showAssetModal, setShowAssetModal] = useState(false);
   const [searchQuery, setSearchQuery] = useState('');
+  const [showChart, setShowChart] = useState(false);
 
   const [formData, setFormData] = useState<TradeFormData>({
     size: '',
@@ -257,6 +259,10 @@ export const TradingScreen: React.FC = () => {
     setFormData({ size: '', price: '', leverage: '1' });
   };
 
+  const toggleChart = () => {
+    setShowChart(!showChart);
+  };
+
   const handleInputChange = (field: keyof TradeFormData, value: string) => {
     setFormData(prev => ({ ...prev, [field]: value }));
   };
@@ -408,6 +414,13 @@ export const TradingScreen: React.FC = () => {
             {currentPrice ? `$${currentPrice.toFixed(2)}` : '-'}
           </Text>
         </View>
+
+        {/* TradingView Chart */}
+        <TradingViewChart
+          symbol={selectedAsset}
+          isVisible={showChart}
+          onToggle={toggleChart}
+        />
 
         {/* Order Type Selector */}
         <View style={styles.orderTypeSelector}>

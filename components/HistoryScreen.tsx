@@ -12,6 +12,12 @@ import {
 import { usePrivy, getUserEmbeddedEthereumWallet } from '@privy-io/expo';
 import { Hyperliquid, InfoType } from 'hyperliquid';
 import { Colors } from '../constants/Colors';
+import ShareButton from './ShareButton';
+import SimpleShareButton from './SimpleShareButton';
+import ImageShareWithBackground from './ImageShareWithBackground';
+import CustomBackgroundShare from './CustomBackgroundShare';
+import ReliableImageShare from './ReliableImageShare';
+import WorkingImageShare from './WorkingImageShare';
 
 interface UserOrderHistoryEntry {
   order: {
@@ -514,6 +520,22 @@ export const HistoryScreen: React.FC = () => {
                   <Text style={styles.detailLabel}>Time:</Text>
                   <Text style={styles.detailValue}>{formatTimestamp(fill.time)}</Text>
                 </View>
+
+                {/* Share Button */}
+                <View style={styles.shareButtonContainer}>
+                  <WorkingImageShare
+                    position={{
+                      pair: fill.coin,
+                      direction: fill.side === 'B' ? 'BUY' : 'SELL',
+                      pnl: parseFloat(fill.closedPnl),
+                      price: parseFloat(fill.px),
+                      size: parseFloat(fill.sz),
+                      timestamp: fill.time,
+                    }}
+                    style={styles.shareButton}
+                    // backgroundImageUri is optional - will use PnL-based images if not provided
+                  />
+                </View>
               </View>
             ))
           ) : (
@@ -798,5 +820,21 @@ const styles = StyleSheet.create({
   },
   logoutSection: {
     marginTop: 20,
+  },
+  shareButtonContainer: {
+    alignItems: 'flex-end',
+    marginTop: 12,
+    paddingTop: 12,
+    borderTopWidth: 1,
+    borderTopColor: Colors.ui.border,
+  },
+  shareButton: {
+    backgroundColor: Colors.ui.highlight,
+    paddingHorizontal: 16,
+    paddingVertical: 8,
+    borderRadius: 8,
+    alignItems: 'center',
+    justifyContent: 'center',
+    minWidth: 80,
   },
 });
