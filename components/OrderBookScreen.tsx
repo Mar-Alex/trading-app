@@ -22,6 +22,7 @@ const OrderBookScreen: React.FC = () => {
   const [maxTotal, setMaxTotal] = useState(0);
   const [wsConnected, setWsConnected] = useState(false);
   const [connectionStatus, setConnectionStatus] = useState<'connecting' | 'connected' | 'disconnected' | 'error'>('disconnected');
+  const [currencyMode, setCurrencyMode] = useState<'asset' | 'usd'>('asset');
 
   // Mock wallet address for testing
   const mockWalletAddress = '0xeAE7A8A8a1DFAA18e835798800f39fD5B183c996';
@@ -180,15 +181,28 @@ const OrderBookScreen: React.FC = () => {
     setSelectedAsset(asset);
   };
 
-  const formatPrice = (price: number) => {
-    return price.toFixed(4);
+  // Currency conversion helper function
+  const convertToUSD = (value: number, price: number) => {
+    return value * price;
   };
 
-  const formatSize = (size: number) => {
+  const formatPrice = (price: number) => {
+    return `$${price.toFixed(2)}`;
+  };
+
+  const formatSize = (size: number, price?: number) => {
+    if (currencyMode === 'usd' && price) {
+      const usdValue = convertToUSD(size, price);
+      return `$${usdValue.toFixed(2)}`;
+    }
     return size.toFixed(6);
   };
 
-  const formatTotal = (total: number) => {
+  const formatTotal = (total: number, price?: number) => {
+    if (currencyMode === 'usd' && price) {
+      const usdValue = convertToUSD(total, price);
+      return `$${usdValue.toFixed(2)}`;
+    }
     return total.toFixed(6);
   };
 
@@ -288,16 +302,55 @@ const OrderBookScreen: React.FC = () => {
         </ScrollView>
       </View>
 
+      {/* Currency Switcher */}
+      <View style={styles.currencySwitcher}>
+        <Text style={styles.currencySwitcherLabel}>Display:</Text>
+        <View style={styles.currencyToggle}>
+          <TouchableOpacity
+            style={[
+              styles.currencyButton,
+              currencyMode === 'asset' && styles.currencyButtonActive
+            ]}
+            onPress={() => setCurrencyMode('asset')}
+          >
+            <Text style={[
+              styles.currencyButtonText,
+              currencyMode === 'asset' && styles.currencyButtonTextActive
+            ]}>
+              {selectedAsset.replace('-PERP', '')}
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[
+              styles.currencyButton,
+              currencyMode === 'usd' && styles.currencyButtonActive
+            ]}
+            onPress={() => setCurrencyMode('usd')}
+          >
+            <Text style={[
+              styles.currencyButtonText,
+              currencyMode === 'usd' && styles.currencyButtonTextActive
+            ]}>
+              USD
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+
       {/* Order Book Headers */}
       <View style={styles.orderBookHeader}>
         <View style={styles.headerColumn}>
-          <Text style={styles.headerText}>Price</Text>
+          <Text style={styles.headerText}>Price (USD)</Text>
         </View>
         <View style={styles.headerColumn}>
-          <Text style={styles.headerText}>Size</Text>
+          <Text style={styles.headerText}>
+            Size {currencyMode === 'usd' ? '(USD)' : `(${selectedAsset.replace('-PERP', '')})`}
+          </Text>
         </View>
         <View style={styles.headerColumn}>
-          <Text style={styles.headerText}>Total</Text>
+          <Text style={styles.headerText}>
+            Total {currencyMode === 'usd' ? '(USD)' : `(${selectedAsset.replace('-PERP', '')})`}
+          </Text>
         </View>
       </View>
 
@@ -316,12 +369,12 @@ const OrderBookScreen: React.FC = () => {
             </View>
             <View style={styles.sizeColumn}>
               <View style={styles.sizeContent}>
-                <Text style={styles.sizeText}>{formatSize(ask.size)}</Text>
+                <Text style={styles.sizeText}>{formatSize(ask.size, ask.price)}</Text>
                 <SizeBar size={ask.size} total={ask.total} isAsk={true} />
               </View>
             </View>
             <View style={styles.totalColumn}>
-              <Text style={styles.totalText}>{formatTotal(ask.total)}</Text>
+              <Text style={styles.totalText}>{formatTotal(ask.total, ask.price)}</Text>
             </View>
           </View>
         ))}
@@ -351,12 +404,12 @@ const OrderBookScreen: React.FC = () => {
             </View>
             <View style={styles.sizeColumn}>
               <View style={styles.sizeContent}>
-                <Text style={styles.sizeText}>{formatSize(bid.size)}</Text>
+                <Text style={styles.sizeText}>{formatSize(bid.size, bid.price)}</Text>
                 <SizeBar size={bid.size} total={bid.total} isAsk={false} />
               </View>
             </View>
             <View style={styles.totalColumn}>
-              <Text style={styles.totalText}>{formatTotal(bid.total)}</Text>
+              <Text style={styles.totalText}>{formatTotal(bid.total, bid.price)}</Text>
             </View>
           </View>
         ))}
@@ -423,6 +476,43 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   assetButtonTextActive: {
+    color: Colors.text.primary,
+  },
+  currencySwitcher: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    backgroundColor: Colors.background.secondary,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.ui.border,
+  },
+  currencySwitcherLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: Colors.text.secondary,
+  },
+  currencyToggle: {
+    flexDirection: 'row',
+    backgroundColor: Colors.background.tertiary,
+    borderRadius: 20,
+    padding: 2,
+  },
+  currencyButton: {
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+    borderRadius: 18,
+  },
+  currencyButtonActive: {
+    backgroundColor: Colors.ui.highlight,
+  },
+  currencyButtonText: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: Colors.text.secondary,
+  },
+  currencyButtonTextActive: {
     color: Colors.text.primary,
   },
   orderBookHeader: {

@@ -26,8 +26,8 @@ const OrderBookRow = React.memo(({
   isAsk: boolean;
   maxTotal: number;
   formatPrice: (price: number) => string;
-  formatSize: (size: number) => string;
-  formatTotal: (total: number) => string;
+  formatSize: (size: number, price?: number) => string;
+  formatTotal: (total: number, price?: number) => string;
 }) => {
   const barWidth = maxTotal > 0 ? (entry.total / maxTotal) * 100 : 0;
   
@@ -40,7 +40,7 @@ const OrderBookRow = React.memo(({
       </View>
       <View style={styles.sizeColumn}>
         <View style={styles.sizeContent}>
-          <Text style={styles.sizeText}>{formatSize(entry.size)}</Text>
+          <Text style={styles.sizeText}>{formatSize(entry.size, entry.price)}</Text>
           <View style={styles.sizeBarContainer}>
             <View style={styles.sizeBarBackground}>
               <View 
@@ -57,7 +57,7 @@ const OrderBookRow = React.memo(({
         </View>
       </View>
       <View style={styles.totalColumn}>
-        <Text style={styles.totalText}>{formatTotal(entry.total)}</Text>
+        <Text style={styles.totalText}>{formatTotal(entry.total, entry.price)}</Text>
       </View>
     </View>
   );
@@ -99,14 +99,39 @@ const OrderBookScreenOptimized: React.FC = () => {
   const [availableAssets, setAvailableAssets] = useState<string[]>([]);
   const [wsConnected, setWsConnected] = useState(false);
   const [connectionStatus, setConnectionStatus] = useState<'connecting' | 'connected' | 'disconnected' | 'error'>('disconnected');
+  const [currencyMode, setCurrencyMode] = useState<'asset' | 'usd'>('asset');
 
   // Mock wallet address for testing
   const mockWalletAddress = '0xeAE7A8A8a1DFAA18e835798800f39fD5B183c996';
 
+  // Currency conversion helper function
+  const convertToUSD = useCallback((value: number, price: number) => {
+    return value * price;
+  }, []);
+
   // Memoized formatting functions to prevent recreation on every render
-  const formatPrice = useCallback((price: number) => price.toFixed(4), []);
-  const formatSize = useCallback((size: number) => size.toFixed(6), []);
-  const formatTotal = useCallback((total: number) => total.toFixed(6), []);
+  const formatPrice = useCallback((price: number) => {
+    if (currencyMode === 'usd') {
+      return `$${price.toFixed(2)}`;
+    }
+    return price.toFixed(4);
+  }, [currencyMode]);
+
+  const formatSize = useCallback((size: number, price?: number) => {
+    if (currencyMode === 'usd' && price) {
+      const usdValue = convertToUSD(size, price);
+      return `$${usdValue.toFixed(2)}`;
+    }
+    return size.toFixed(6);
+  }, [currencyMode, convertToUSD]);
+
+  const formatTotal = useCallback((total: number, price?: number) => {
+    if (currencyMode === 'usd' && price) {
+      const usdValue = convertToUSD(total, price);
+      return `$${usdValue.toFixed(2)}`;
+    }
+    return total.toFixed(6);
+  }, [currencyMode, convertToUSD]);
 
   // Memoized max total calculation
   const maxTotal = useMemo(() => {
@@ -351,16 +376,57 @@ const OrderBookScreenOptimized: React.FC = () => {
         </ScrollView>
       </View>
 
+      {/* Currency Switcher */}
+      <View style={styles.currencySwitcher}>
+        <Text style={styles.currencySwitcherLabel}>Display:</Text>
+        <View style={styles.currencyToggle}>
+          <TouchableOpacity
+            style={[
+              styles.currencyButton,
+              currencyMode === 'asset' && styles.currencyButtonActive
+            ]}
+            onPress={() => setCurrencyMode('asset')}
+          >
+            <Text style={[
+              styles.currencyButtonText,
+              currencyMode === 'asset' && styles.currencyButtonTextActive
+            ]}>
+              {selectedAsset.replace('-PERP', '')}
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[
+              styles.currencyButton,
+              currencyMode === 'usd' && styles.currencyButtonActive
+            ]}
+            onPress={() => setCurrencyMode('usd')}
+          >
+            <Text style={[
+              styles.currencyButtonText,
+              currencyMode === 'usd' && styles.currencyButtonTextActive
+            ]}>
+              USD
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+
       {/* Order Book Headers */}
       <View style={styles.orderBookHeader}>
         <View style={styles.headerColumn}>
-          <Text style={styles.headerText}>Price</Text>
+          <Text style={styles.headerText}>
+            Price {currencyMode === 'usd' ? '(USD)' : `(${selectedAsset.replace('-PERP', '')})`}
+          </Text>
         </View>
         <View style={styles.headerColumn}>
-          <Text style={styles.headerText}>Size</Text>
+          <Text style={styles.headerText}>
+            Size {currencyMode === 'usd' ? '(USD)' : `(${selectedAsset.replace('-PERP', '')})`}
+          </Text>
         </View>
         <View style={styles.headerColumn}>
-          <Text style={styles.headerText}>Total</Text>
+          <Text style={styles.headerText}>
+            Total {currencyMode === 'usd' ? '(USD)' : `(${selectedAsset.replace('-PERP', '')})`}
+          </Text>
         </View>
       </View>
 
@@ -467,6 +533,43 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   assetButtonTextActive: {
+    color: Colors.text.primary,
+  },
+  currencySwitcher: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    backgroundColor: Colors.background.secondary,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.ui.border,
+  },
+  currencySwitcherLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: Colors.text.secondary,
+  },
+  currencyToggle: {
+    flexDirection: 'row',
+    backgroundColor: Colors.background.tertiary,
+    borderRadius: 20,
+    padding: 2,
+  },
+  currencyButton: {
+    paddingHorizontal: 16,
+    paddingVertical: 6,
+    borderRadius: 18,
+  },
+  currencyButtonActive: {
+    backgroundColor: Colors.ui.highlight,
+  },
+  currencyButtonText: {
+    fontSize: 12,
+    fontWeight: '500',
+    color: Colors.text.secondary,
+  },
+  currencyButtonTextActive: {
     color: Colors.text.primary,
   },
   orderBookHeader: {
