@@ -16,6 +16,7 @@ export class OrderBookServiceFixed {
   private isConnected: boolean = false;
   private manualDisconnect: boolean = false;
   private currentAsset: string | null = null;
+  private currentLimit: number = 20;
   private eventHandlers: Map<string, Set<Function>> = new Map();
   private lastOrderBookData: OrderBook | null = null;
   private heartbeatInterval: ReturnType<typeof setInterval> | null = null;
@@ -288,7 +289,7 @@ export class OrderBookServiceFixed {
   /**
    * Process raw order book data into our format
    */
-  private processOrderBookData(data: any): OrderBook {
+  private processOrderBookData(data: any, limit?: number): OrderBook {
     try {
       console.log('Processing order book data:', data);
       
@@ -334,9 +335,10 @@ export class OrderBookServiceFixed {
       bids.sort((a, b) => b.price - a.price);
       asks.sort((a, b) => b.price - a.price);
 
-      // Take top 20 entries for each side
-      const topBids = bids.slice(0, 20);
-      const topAsks = asks.slice(0, 20);
+      // Take top entries for each side based on current limit or provided limit
+      const effectiveLimit = limit || this.currentLimit;
+      const topBids = bids.slice(0, effectiveLimit);
+      const topAsks = asks.slice(0, effectiveLimit);
 
       console.log(`Processed order book: ${topBids.length} bids, ${topAsks.length} asks`);
 
@@ -392,10 +394,65 @@ export class OrderBookServiceFixed {
     return this.currentAsset;
   }
 
+
+  /**
+   * Fetch additional order book data via REST API for higher limits
+   */
+  private async fetchAdditionalOrderBookData(asset: string, limit: number): Promise<void> {
+    try {
+      console.log(`Fetching additional order book data for ${asset} with limit ${limit}`);
+      
+      const convertedAsset = asset.replace('-PERP', '');
+      
+      const response = await fetch('https://api.hyperliquid.xyz/info', {
+        method: 'POST',
+        headers: {
+          'Content-Type': 'application/json',
+        },
+        body: JSON.stringify({
+          type: 'l2Book',
+          coin: convertedAsset,
+        }),
+      });
+
+      if (!response.ok) {
+        throw new Error(`HTTP error! status: ${response.status}`);
+      }
+
+      const data = await response.json();
+      console.log('Additional REST API response:', data);
+      
+      const wrappedData = {
+        coin: convertedAsset,
+        levels: data
+      };
+      
+      const additionalOrderBook = this.processOrderBookData(wrappedData, limit);
+      
+      // Merge with existing order book data
+      if (this.lastOrderBookData) {
+        const mergedOrderBook = {
+          bids: [...this.lastOrderBookData.bids, ...additionalOrderBook.bids]
+            .sort((a, b) => b.price - a.price)
+            .slice(0, limit),
+          asks: [...this.lastOrderBookData.asks, ...additionalOrderBook.asks]
+            .sort((a, b) => b.price - a.price)
+            .slice(0, limit)
+        };
+        
+        this.lastOrderBookData = mergedOrderBook;
+        this.emit('orderBookUpdate', mergedOrderBook);
+      }
+      
+    } catch (error) {
+      console.error('Error fetching additional order book data:', error);
+    }
+  }
+
   /**
    * Fetch order book data via REST API (fallback method)
    */
-  async fetchOrderBookFromAPI(asset: string): Promise<OrderBook> {
+  async fetchOrderBookFromAPI(asset: string, limit?: number): Promise<OrderBook> {
     try {
       console.log('Fetching order book from REST API for:', asset);
       
@@ -426,7 +483,7 @@ export class OrderBookServiceFixed {
         levels: data
       };
       
-      return this.processOrderBookData(wrappedData);
+      return this.processOrderBookData(wrappedData, limit);
     } catch (error) {
       console.error('Error fetching order book from API:', error);
       throw error;

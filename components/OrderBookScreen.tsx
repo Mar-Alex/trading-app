@@ -23,6 +23,7 @@ const OrderBookScreen: React.FC = () => {
   const [wsConnected, setWsConnected] = useState(false);
   const [connectionStatus, setConnectionStatus] = useState<'connecting' | 'connected' | 'disconnected' | 'error'>('disconnected');
   const [currencyMode, setCurrencyMode] = useState<'asset' | 'usd'>('asset');
+  const [accuracy, setAccuracy] = useState<number>(0.01); // Default accuracy step
 
   // Mock wallet address for testing
   const mockWalletAddress = '0xeAE7A8A8a1DFAA18e835798800f39fD5B183c996';
@@ -122,7 +123,7 @@ const OrderBookScreen: React.FC = () => {
     try {
       if (wsConnected && selectedAsset) {
         await orderBookService.subscribeToOrderBook(selectedAsset);
-        console.log('Subscribed to order book for:', selectedAsset);
+        console.log(`Subscribed to order book for: ${selectedAsset}`);
       }
     } catch (error) {
       console.error('Failed to subscribe to order book:', error);
@@ -186,6 +187,59 @@ const OrderBookScreen: React.FC = () => {
     return value * price;
   };
 
+  // Order grouping function based on accuracy
+  const groupOrdersByAccuracy = (orders: OrderBookEntry[], isAsk: boolean): OrderBookEntry[] => {
+    if (orders.length === 0) return [];
+    
+    const grouped = new Map<number, OrderBookEntry>();
+    
+    orders.forEach(order => {
+      // Round price to the nearest accuracy step
+      const roundedPrice = Math.round(order.price / accuracy) * accuracy;
+      
+      if (grouped.has(roundedPrice)) {
+        // Combine with existing order at this price level
+        const existing = grouped.get(roundedPrice)!;
+        existing.size += order.size;
+        existing.total += order.size;
+      } else {
+        // Create new grouped order
+        grouped.set(roundedPrice, {
+          price: roundedPrice,
+          size: order.size,
+          total: order.size
+        });
+      }
+    });
+    
+    // Convert back to array and recalculate totals
+    const result = Array.from(grouped.values());
+    
+    // Sort from high to low (descending order) for both bids and asks
+    result.sort((a, b) => b.price - a.price);
+    
+    // Recalculate cumulative totals
+    let cumulativeTotal = 0;
+    if (isAsk) {
+      // For asks, accumulate from lowest to highest price (reverse order)
+      result.reverse().forEach(order => {
+        cumulativeTotal += order.size;
+        order.total = cumulativeTotal;
+      });
+      // Reverse back to high-to-low display order
+      result.reverse();
+    } else {
+      // For bids, accumulate from highest to lowest price (normal order)
+      result.forEach(order => {
+        cumulativeTotal += order.size;
+        order.total = cumulativeTotal;
+      });
+    }
+    
+    return result;
+  };
+
+
   const formatPrice = (price: number) => {
     return `$${price.toFixed(2)}`;
   };
@@ -205,6 +259,17 @@ const OrderBookScreen: React.FC = () => {
     }
     return total.toFixed(6);
   };
+
+
+  // Create grouped order book based on accuracy
+  const groupedOrderBook = {
+    bids: groupOrdersByAccuracy(orderBook.bids, false),
+    asks: groupOrdersByAccuracy(orderBook.asks, true)
+  };
+
+  // Debug logging
+  console.log(`Accuracy: ${accuracy}, Raw orders - Bids: ${orderBook.bids.length}, Asks: ${orderBook.asks.length}`);
+  console.log(`Grouped orders - Bids: ${groupedOrderBook.bids.length}, Asks: ${groupedOrderBook.asks.length}`);
 
   const getConnectionStatusText = () => {
     switch (connectionStatus) {
@@ -337,6 +402,69 @@ const OrderBookScreen: React.FC = () => {
         </View>
       </View>
 
+      {/* Accuracy Switcher */}
+      <View style={styles.accuracySwitcher}>
+        <Text style={styles.accuracySwitcherLabel}>Accuracy:</Text>
+        <View style={styles.accuracyToggle}>
+          <TouchableOpacity
+            style={[
+              styles.accuracyButton,
+              accuracy === 0.01 && styles.accuracyButtonActive
+            ]}
+            onPress={() => setAccuracy(0.01)}
+          >
+            <Text style={[
+              styles.accuracyButtonText,
+              accuracy === 0.01 && styles.accuracyButtonTextActive
+            ]}>
+              $0.01
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[
+              styles.accuracyButton,
+              accuracy === 0.1 && styles.accuracyButtonActive
+            ]}
+            onPress={() => setAccuracy(0.1)}
+          >
+            <Text style={[
+              styles.accuracyButtonText,
+              accuracy === 0.1 && styles.accuracyButtonTextActive
+            ]}>
+              $0.10
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[
+              styles.accuracyButton,
+              accuracy === 1 && styles.accuracyButtonActive
+            ]}
+            onPress={() => setAccuracy(1)}
+          >
+            <Text style={[
+              styles.accuracyButtonText,
+              accuracy === 1 && styles.accuracyButtonTextActive
+            ]}>
+              $1.00
+            </Text>
+          </TouchableOpacity>
+          <TouchableOpacity
+            style={[
+              styles.accuracyButton,
+              accuracy === 10 && styles.accuracyButtonActive
+            ]}
+            onPress={() => setAccuracy(10)}
+          >
+            <Text style={[
+              styles.accuracyButtonText,
+              accuracy === 10 && styles.accuracyButtonTextActive
+            ]}>
+              $10.00
+            </Text>
+          </TouchableOpacity>
+        </View>
+      </View>
+
       {/* Order Book Headers */}
       <View style={styles.orderBookHeader}>
         <View style={styles.headerColumn}>
@@ -362,7 +490,7 @@ const OrderBookScreen: React.FC = () => {
         }
       >
         {/* Asks (Sell Orders) - Red */}
-        {orderBook.asks.map((ask, index) => (
+        {groupedOrderBook.asks.map((ask, index) => (
           <View key={`ask-${ask.price}-${index}`} style={styles.orderBookRow}>
             <View style={styles.priceColumn}>
               <Text style={styles.askPrice}>{formatPrice(ask.price)}</Text>
@@ -397,7 +525,7 @@ const OrderBookScreen: React.FC = () => {
         )}
 
         {/* Bids (Buy Orders) - Green */}
-        {orderBook.bids.map((bid, index) => (
+        {groupedOrderBook.bids.map((bid, index) => (
           <View key={`bid-${bid.price}-${index}`} style={styles.orderBookRow}>
             <View style={styles.priceColumn}>
               <Text style={styles.bidPrice}>{formatPrice(bid.price)}</Text>
@@ -513,6 +641,43 @@ const styles = StyleSheet.create({
     color: Colors.text.secondary,
   },
   currencyButtonTextActive: {
+    color: Colors.text.primary,
+  },
+  accuracySwitcher: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    justifyContent: 'space-between',
+    paddingHorizontal: 20,
+    paddingVertical: 12,
+    backgroundColor: Colors.background.secondary,
+    borderBottomWidth: 1,
+    borderBottomColor: Colors.ui.border,
+  },
+  accuracySwitcherLabel: {
+    fontSize: 14,
+    fontWeight: '600',
+    color: Colors.text.secondary,
+  },
+  accuracyToggle: {
+    flexDirection: 'row',
+    backgroundColor: Colors.background.tertiary,
+    borderRadius: 20,
+    padding: 2,
+  },
+  accuracyButton: {
+    paddingHorizontal: 12,
+    paddingVertical: 6,
+    borderRadius: 18,
+  },
+  accuracyButtonActive: {
+    backgroundColor: Colors.ui.highlight,
+  },
+  accuracyButtonText: {
+    fontSize: 11,
+    fontWeight: '500',
+    color: Colors.text.secondary,
+  },
+  accuracyButtonTextActive: {
     color: Colors.text.primary,
   },
   orderBookHeader: {
