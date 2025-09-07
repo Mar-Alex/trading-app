@@ -33,6 +33,7 @@ interface AssetInfo {
   stepSize: string;
   tickSize: string;
   defaultSlippage: string;
+  maxLeverage?: number;
   price?: number;
   priceChange?: number;
   priceChangePercent?: number;
@@ -91,6 +92,7 @@ export const TradingScreen: React.FC = () => {
   const [closingPosition, setClosingPosition] = useState(false);
   const [currentAssetPrice, setCurrentAssetPrice] = useState<number | null>(null);
   const [closePercentage, setClosePercentage] = useState(100);
+  const [maxLeverage, setMaxLeverage] = useState<number>(10); // Default max leverage
 
   const [formData, setFormData] = useState<TradeFormData>({
     size: '',
@@ -112,6 +114,56 @@ export const TradingScreen: React.FC = () => {
       return () => clearInterval(interval);
     }
   }, [hyperliquid, selectedAsset]);
+
+  useEffect(() => {
+    if (selectedAsset && assetDetails[selectedAsset]) {
+      updateMaxLeverage();
+    }
+  }, [selectedAsset, assetDetails]);
+
+  // Update max leverage based on asset details from API
+  const updateMaxLeverage = () => {
+    if (selectedAsset && assetDetails[selectedAsset]) {
+      const asset = assetDetails[selectedAsset];
+      console.log(`Updating max leverage for ${selectedAsset}:`, asset.maxLeverage);
+      
+      // Use maxLeverage from API if available
+      if (asset.maxLeverage && asset.maxLeverage > 0) {
+        console.log(`Using API max leverage: ${asset.maxLeverage}x`);
+        setMaxLeverage(asset.maxLeverage);
+        return;
+      }
+      
+      // Fallback to calculation if API data is not available
+      console.log(`API max leverage not available, falling back to calculation for ${selectedAsset}`);
+      const baseInitial = parseFloat(asset.baseInitial);
+      if (baseInitial > 0) {
+        const calculatedMaxLeverage = Math.floor(1 / baseInitial);
+        const finalLeverage = Math.max(1, Math.min(calculatedMaxLeverage, 50)); // Cap at 50x for safety
+        console.log(`Calculated max leverage: ${finalLeverage}x (baseInitial: ${baseInitial})`);
+        setMaxLeverage(finalLeverage);
+      } else {
+        console.log(`Using default fallback max leverage: 10x`);
+        setMaxLeverage(10); // Default fallback
+      }
+    }
+  };
+
+  // Helper function to get max leverage for any asset from API data
+  const getAssetMaxLeverage = (asset: AssetInfo): number => {
+    // Use maxLeverage from API if available, otherwise fallback to calculation
+    if (asset.maxLeverage && asset.maxLeverage > 0) {
+      return asset.maxLeverage;
+    }
+    
+    // Fallback to calculation if API data is not available
+    const baseInitial = parseFloat(asset.baseInitial);
+    if (baseInitial > 0) {
+      const calculatedMaxLeverage = Math.floor(1 / baseInitial);
+      return Math.max(1, Math.min(calculatedMaxLeverage, 50)); // Cap at 50x for safety
+    }
+    return 10; // Default fallback
+  };
 
   useEffect(() => {
     if (hyperliquid) {
@@ -206,6 +258,7 @@ export const TradingScreen: React.FC = () => {
           const assetName = asset.name;
           const price = parseFloat(allMids[assetName] || '0');
           console.log(`Asset ${assetName} price:`, price);
+          console.log(`Asset ${assetName} maxLeverage from API:`, asset.maxLeverage);
 
           const priceChangePercent = priceChanges[assetName] || 0;
           const priceChange = price * (priceChangePercent / 100);
@@ -217,6 +270,7 @@ export const TradingScreen: React.FC = () => {
             stepSize: asset.stepSize || '0.001',
             tickSize: asset.tickSize || '0.01',
             defaultSlippage: asset.defaultSlippage || '0.001',
+            maxLeverage: asset.maxLeverage || 10, // Fetch from API, fallback to 10
             price,
             priceChange,
             priceChangePercent,
@@ -698,35 +752,42 @@ export const TradingScreen: React.FC = () => {
   console.log('Asset details for rendering:', assetDetails);
   console.log('Filtered assets for rendering:', filteredAssets);
 
-  const renderAssetItem = ({ item: [asset, details] }: { item: [string, AssetInfo] }) => (
-    <TouchableOpacity
-      style={[
-        styles.assetListItem,
-        selectedAsset === asset && styles.assetListItemSelected
-      ]}
-      onPress={() => {
-        handleAssetSelect(asset);
-        setShowAssetModal(false);
-      }}
-    >
-      <View style={styles.assetListItemContent}>
-        <View style={styles.assetListItemLeft}>
-          <Text style={styles.assetListItemName}>{asset}</Text>
-          <Text style={styles.assetListItemPrice}>
-            ${details.price ? details.price.toFixed(2) : '0.00'}
-          </Text>
+  const renderAssetItem = ({ item: [asset, details] }: { item: [string, AssetInfo] }) => {
+    const maxLeverage = getAssetMaxLeverage(details);
+    
+    return (
+      <TouchableOpacity
+        style={[
+          styles.assetListItem,
+          selectedAsset === asset && styles.assetListItemSelected
+        ]}
+        onPress={() => {
+          handleAssetSelect(asset);
+          setShowAssetModal(false);
+        }}
+      >
+        <View style={styles.assetListItemContent}>
+          <View style={styles.assetListItemLeft}>
+            <Text style={styles.assetListItemName}>{asset}</Text>
+            <Text style={styles.assetListItemPrice}>
+              ${details.price ? details.price.toFixed(2) : '0.00'}
+            </Text>
+            <Text style={styles.assetListItemLeverage}>
+              Max: {maxLeverage}x
+            </Text>
+          </View>
+          <View style={styles.assetListItemRight}>
+            <Text style={[
+              styles.assetListItemChange,
+              { color: (details.priceChangePercent || 0) >= 0 ? Colors.trading.bid : Colors.trading.ask }
+            ]}>
+              {details.priceChangePercent ? `${details.priceChangePercent.toFixed(2)}%` : 'N/A'}
+            </Text>
+          </View>
         </View>
-            <View style={styles.assetListItemRight}>
-              <Text style={[
-                styles.assetListItemChange,
-                { color: (details.priceChangePercent || 0) >= 0 ? Colors.trading.bid : Colors.trading.ask }
-              ]}>
-                {details.priceChangePercent ? `${details.priceChangePercent.toFixed(2)}%` : 'N/A'}
-              </Text>
-            </View>
-      </View>
-    </TouchableOpacity>
-  );
+      </TouchableOpacity>
+    );
+  };
 
   return (
     <View style={styles.container}>
@@ -1044,15 +1105,27 @@ export const TradingScreen: React.FC = () => {
           )}
 
           <View style={styles.inputGroup}>
-            <Text style={styles.label}>Leverage</Text>
-            <TextInput
-              style={styles.input}
-              value={formData.leverage}
-              onChangeText={(value) => handleInputChange('leverage', value)}
-              keyboardType="decimal-pad"
-              placeholder="Enter leverage"
-              placeholderTextColor={Colors.text.tertiary}
-            />
+            <View style={styles.leverageHeader}>
+              <Text style={styles.label}>Leverage</Text>
+              <Text style={styles.leverageValue}>{formData.leverage}x</Text>
+            </View>
+            <View style={styles.leverageSliderContainer}>
+              <Slider
+                style={styles.leverageSlider}
+                minimumValue={1}
+                maximumValue={maxLeverage}
+                step={1}
+                value={parseFloat(formData.leverage)}
+                onValueChange={(value) => handleInputChange('leverage', value.toString())}
+                minimumTrackTintColor={Colors.ui.highlight}
+                maximumTrackTintColor={Colors.background.tertiary}
+                thumbTintColor={Colors.ui.highlight}
+              />
+              <View style={styles.sliderLabels}>
+                <Text style={styles.sliderLabel}>1x</Text>
+                <Text style={styles.sliderLabel}>{maxLeverage}x</Text>
+              </View>
+            </View>
           </View>
 
           <TouchableOpacity
@@ -1341,6 +1414,12 @@ const styles = StyleSheet.create({
     fontSize: 14,
     color: Colors.text.secondary,
     marginTop: 2,
+  },
+  assetListItemLeverage: {
+    fontSize: 12,
+    color: Colors.ui.highlight,
+    marginTop: 2,
+    fontWeight: '500',
   },
   assetListItemChange: {
     fontSize: 14,
@@ -1788,5 +1867,24 @@ const styles = StyleSheet.create({
     color: Colors.text.primary,
     fontSize: 16,
     fontWeight: '600',
+  },
+  // Leverage slider styles
+  leverageHeader: {
+    flexDirection: 'row',
+    justifyContent: 'space-between',
+    alignItems: 'center',
+    marginBottom: 8,
+  },
+  leverageValue: {
+    fontSize: 16,
+    fontWeight: '600',
+    color: Colors.ui.highlight,
+  },
+  leverageSliderContainer: {
+    marginTop: 8,
+  },
+  leverageSlider: {
+    width: '100%',
+    height: 40,
   },
 });
