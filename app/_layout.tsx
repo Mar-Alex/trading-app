@@ -8,6 +8,7 @@ import {
   Inter_600SemiBold,
 } from "@expo-google-fonts/inter";
 import { useFonts } from "expo-font";
+import { DefaultAddressProvider } from "../contexts/DefaultAddressContext";
 
 export default function RootLayout() {
   useFonts({
@@ -20,10 +21,12 @@ export default function RootLayout() {
       appId={Constants.expoConfig?.extra?.privyAppId}
       clientId={Constants.expoConfig?.extra?.privyClientId}
     >
-      <Stack>
-        <Stack.Screen name="index" />
-      </Stack>
-      <PrivyElements />
+      <DefaultAddressProvider>
+        <Stack>
+          <Stack.Screen name="index" />
+        </Stack>
+        <PrivyElements />
+      </DefaultAddressProvider>
     </PrivyProvider>
   );
 }

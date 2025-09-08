@@ -12,6 +12,7 @@ import {
 import { usePrivy, getUserEmbeddedEthereumWallet } from '@privy-io/expo';
 import { Hyperliquid } from 'hyperliquid';
 import { Colors } from '../constants/Colors';
+import { useDefaultAddress } from '../contexts/DefaultAddressContext';
 
 interface Balance {
   coin: string;
@@ -21,7 +22,17 @@ interface Balance {
 
 export const WalletInfoScreen: React.FC = () => {
   const { user, logout } = usePrivy();
+  const { setUsingDefaultAddress, isUsingDefaultAddress } = useDefaultAddress();
   const [balances, setBalances] = useState<Balance[]>([]);
+
+  const handleLogout = () => {
+    // Reset default address state
+    setUsingDefaultAddress(false);
+    // Call Privy logout if user is logged in through Privy
+    if (user) {
+      logout();
+    }
+  };
   const [loading, setLoading] = useState(true);
   const [refreshing, setRefreshing] = useState(false);
   const [hyperliquidInstance, setHyperliquidInstance] = useState<Hyperliquid | null>(null);
@@ -146,11 +157,12 @@ export const WalletInfoScreen: React.FC = () => {
     >
       <View style={styles.header}>
         <Text style={styles.title}>Wallet Info</Text>
-        <Text style={styles.address}>{mockWalletAddress}</Text>
-        <Text style={styles.mockNote}>📝 Using real Hyperliquid data</Text>
-        <TouchableOpacity style={styles.logoutButton} onPress={logout}>
-          <Text style={styles.logoutButtonText}>Logout</Text>
-        </TouchableOpacity>
+        <Text style={styles.address}>
+          {isUsingDefaultAddress ? mockWalletAddress : (account?.address || 'No address')}
+        </Text>
+        <Text style={styles.mockNote}>
+          {isUsingDefaultAddress ? '🔧 Using default test address' : '🔐 Connected via Privy'}
+        </Text>
       </View>
 
       {/* Balances Section */}
@@ -174,7 +186,7 @@ export const WalletInfoScreen: React.FC = () => {
 
       {/* Logout Button at the bottom */}
       <View style={styles.logoutSection}>
-        <TouchableOpacity style={styles.logoutButtonLarge} onPress={logout}>
+        <TouchableOpacity style={styles.logoutButtonLarge} onPress={handleLogout}>
           <Text style={styles.logoutButtonText}>Sign Out</Text>
         </TouchableOpacity>
       </View>

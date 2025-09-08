@@ -328,7 +328,6 @@ export const HistoryScreen: React.FC = () => {
       <View style={styles.header}>
         <Text style={styles.title}>History</Text>
         <Text style={styles.address}>{mockWalletAddress}</Text>
-        <Text style={styles.mockNote}>📝 Using real Hyperliquid data</Text>
         <TouchableOpacity style={styles.logoutButton} onPress={logout}>
           <Text style={styles.logoutButtonText}>Logout</Text>
         </TouchableOpacity>
